@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plataforma de Estudio - Examen Final</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+        }
+        .option-label {
+            transition: all 0.2s;
+        }
+        /* Estilos para Radio (Single) */
+        .option-radio:checked + .option-label {
+            background-color: #e0f2fe;
+            border-color: #3b82f6;
+            color: #1e40af;
+        }
+        /* Estilos para Checkbox (Multiple) */
+        .option-checkbox:checked + .option-label {
+            background-color: #f0f9ff;
+            border-color: #0284c7;
+            color: #0c4a6e;
+        }
+        
+        /* Estados de Validación */
+        .correct-answer {
+            background-color: #d1fae5 !important;
+            border-color: #10b981 !important;
+            color: #065f46 !important;
+        }
+        .incorrect-answer {
+            background-color: #fee2e2 !important;
+            border-color: #ef4444 !important;
+            color: #991b1b !important;
+        }
+        .missing-answer { /* Para opciones correctas que no se marcaron en multi */
+            border-color: #10b981 !important;
+            border-style: dashed !important;
+            color: #065f46 !important;
+        }
+
+        /* Animación suave */
+        .feedback-msg {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-blue-800 text-white p-4 shadow-lg sticky top-0 z-20">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold"><i class="fas fa-graduation-cap mr-2"></i>Examen Final: Sistemas Operativos</h1>
+                <p class="text-sm text-blue-200">Preguntas cargadas: <span id="total-questions">0</span></p>
+            </div>
+            <button onclick="resetTest()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition shadow">
+                <i class="fas fa-redo mr-1"></i> Reiniciar
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-4 max-w-4xl mx-auto w-full z-10">
+        
+        <!-- Progress Bar -->
+        <div class="w-full bg-gray-300 rounded-full h-3 mb-8 sticky top-20 z-0">
+            <div id="progress-bar" class="bg-green-500 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <!-- Question Container -->
+        <div id="quiz-container" class="space-y-8">
+            <!-- Questions will be injected here by JS -->
+        </div>
+
+        <!-- Pagination Controls -->
+        <div class="flex flex-col sm:flex-row justify-between items-center mt-8 p-4 bg-white rounded-xl shadow-lg sticky bottom-4 border border-gray-200">
+            <button id="btn-prev" onclick="changePage(-1)" class="w-full sm:w-auto mb-2 sm:mb-0 px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed font-medium transition">
+                <i class="fas fa-arrow-left mr-2"></i> Anterior
+            </button>
+            
+            <span class="text-gray-600 font-medium mb-2 sm:mb-0">
+                Página <span id="current-page-display">1</span> de <span id="total-pages-display">1</span>
+            </span>
+
+            <button id="btn-next" onclick="changePage(1)" class="w-full sm:w-auto px-6 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed font-medium transition shadow-md">
+                Siguiente <i class="fas fa-arrow-right ml-2"></i>
+            </button>
+
+            <button id="btn-finish" onclick="finishTest()" class="hidden w-full sm:w-auto px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-bold shadow-lg transform hover:scale-105 transition">
+                Finalizar Examen <i class="fas fa-check-circle ml-2"></i>
+            </button>
+        </div>
+    </main>
+
+    <!-- Results Modal -->
+    <div id="results-modal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 text-center transform transition-all scale-100">
+            <div id="result-icon" class="text-7xl mb-4"></div>
+            <h2 id="result-title" class="text-3xl font-bold mb-2"></h2>
+            <p id="result-message" class="text-gray-600 mb-6 text-lg"></p>
+            
+            <div class="bg-gray-50 p-6 rounded-xl mb-6 border border-gray-100">
+                <div class="flex justify-between mb-3 text-lg">
+                    <span>Aciertos:</span>
+                    <span id="score-correct" class="font-bold text-green-600">0</span>
+                </div>
+                <div class="flex justify-between mb-3 text-lg">
+                    <span>Fallos/Pendientes:</span>
+                    <span id="score-incorrect" class="font-bold text-red-600">0</span>
+                </div>
+                <div class="border-t border-gray-200 pt-3 mt-2 flex justify-between text-xl">
+                    <span class="font-bold text-gray-800">Nota Final:</span>
+                    <span id="score-percent" class="font-bold text-blue-700">0%</span>
+                </div>
+            </div>
+
+            <div class="flex gap-3 justify-center">
+                <button onclick="closeModal()" class="px-5 py-2.5 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition font-medium">
+                    Revisar
+                </button>
+                <button onclick="resetTest()" class="px-5 py-2.5 bg-blue-700 text-white rounded-lg hover:bg-blue-800 transition font-medium shadow-lg">
+                    Nuevo Test
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS DE PREGUNTAS ---
+        
+        let questions = [
+            // --- Bloque 1: Sistemas Operativos y Concurrencia ---
+            {
+                id: "b1_1",
+                type: "single",
+                text: "¿Cuál es la principal función de un monitor en programación concurrente?",
+                options: [
+                    "Reemplazar completamente el uso de semáforos en todos los casos",
+                    "Acelerar la ejecución de procesos mediante la espera activa",
+                    "Gestionar el acceso a recursos compartidos en exclusión mutua",
+                    "Permitir el acceso simultáneo de varios procesos a los recursos"
+                ],
+                correct: 2
+            },
+            {
+                id: "b1_2",
+                type: "single",
+                text: "Utilizando semáforos, sólo podemos implementar regiones críticas, y no condiciones de sincronismo. ¿Verdadero o falso?",
+                options: ["Verdadero", "Falso"],
+                correct: 1
+            },
+            {
+                id: "b1_3",
+                type: "single",
+                text: "En un cambio de contexto en la CPU, se cambia:",
+                options: [
+                    "El equipo en el que está instalada la CPU.",
+                    "La memoria que está utilizando la CPU.",
+                    "La instrucción que está ejecutando la CPU.",
+                    "El estado de la CPU."
+                ],
+                correct: 3
+            },
+            {
+                id: "b1_4",
+                type: "single",
+                text: "¿Qué objetivo busca el algoritmo de planificación por prioridad?",
+                options: [
+                    "Minimizar el tiempo de respuesta de los procesos interactivos.",
+                    "Maximizar el número de procesos completados por hora.",
+                    "Dar más tiempo de ejecución a procesos importantes antes que a los de menor importancia.",
+                    "Asegurar que todos los procesos reciban el mismo tiempo de CPU."
+                ],
+                correct: 2
+            },
+            {
+                id: "b1_5",
+                type: "single",
+                text: "¿Cuál es una característica del paralelismo de grano grueso?",
+                options: [
+                    "Requiere mayor conocimiento del código y busca evitar overhead.",
+                    "Se enfoca solo en la ejecución de bucles paralelos.",
+                    "No requiere conocimiento previo del código y es fácil de implementar.",
+                    "Aumenta la complejidad de la programación y reduce la eficiencia."
+                ],
+                correct: 0
+            },
+            {
+                id: "b1_6",
+                type: "single",
+                text: "¿Qué papel desempeña el suministrador en la relación cliente-suministrador?",
+                options: [
+                    "Almacenar datos en un recurso compartido",
+                    "Proporcionar información o servicios a un cliente",
+                    "Solicitar información a un cliente",
+                    "Producir datos de manera indefinida sin restricciones"
+                ],
+                correct: 1
+            },
+            {
+                id: "b1_7",
+                type: "single",
+                text: "¿Qué situación se produce cuando dos o más procesos quedan bloqueados mutuamente, impidiendo que cada uno obtenga los recursos que necesita para continuar su tarea?",
+                options: [
+                    "Condición de carrera",
+                    "Inhibición",
+                    "Deadlock o interbloqueo",
+                    "Desincronización"
+                ],
+                correct: 2
+            },
+            {
+                id: "b1_8",
+                type: "single",
+                text: "¿Cuál es la función principal del planificador en la gestión de procesos?",
+                options: [
+                    "Liberar memoria RAM cuando un proceso finaliza.",
+                    "Cargar los procesos en la memoria principal.",
+                    "Asignar recursos de hardware a los procesos según sus necesidades.",
+                    "Decidir qué proceso se ejecuta y cuánto tiempo se ejecuta en la CPU."
+                ],
+                correct: 3
+            },
+            {
+                id: "b1_9",
+                type: "single",
+                text: "Los componentes del sistema operativo que se encargan de la gestión de la CPU son:",
+                options: [
+                    "El cargador.",
+                    "El compilador.",
+                    "El instalador.",
+                    "El planificador (y el cargador)."
+                ],
+                correct: 3
+            },
+            {
+                id: "b1_10",
+                type: "single",
+                text: "En un entorno de ejecución con condiciones de competencia, una aplicación secuencial correcta, seguirá generando los resultados esperados. ¿Verdadero o falso?",
+                options: ["Verdadero", "Falso"],
+                correct: 1
+            },
+
+            // --- Bloque 2: Competencia, Hilos y Gestión de Procesos ---
+            {
+                id: "b2_1",
+                type: "multiple",
+                text: "Varios procesos entran en condición de competencia cuando (Seleccione una o más):",
+                options: [
+                    "Necesitan comunicarse entre ellos.",
+                    "Necesitan un recurso no compartido.",
+                    "Necesitan un recurso compartido de forma no exclusiva.",
+                    "Necesitan un recurso compartido de forma exclusiva."
+                ],
+                correct: [0, 2, 3] 
+            },
+            {
+                id: "b2_2",
+                type: "select",
+                text: "¿Cuál es la función del comando `nice` en GNU/Linux?",
+                options: [
+                    "Mostrar información sobre el uso de memoria de un proceso.",
+                    "Cambiar la prioridad de un proceso, permitiendo que se ejecute con una prioridad definida.",
+                    "Listar todos los procesos en ejecución.",
+                    "Terminar procesos especificando su PID."
+                ],
+                correct: 1
+            },
+            {
+                id: "b2_3",
+                type: "single",
+                text: "Los conceptos de servicio e hilo, son equivalentes. ¿Verdadero o falso?",
+                options: ["Verdadero", "Falso"],
+                correct: 1
+            },
+            {
+                id: "b2_4",
+                type: "single",
+                text: "¿Cuándo un proceso pasa al estado de 'bloqueado'?",
+                options: [
+                    "Cuando consume su quantum de CPU.",
+                    "Cuando está esperando que finalice una operación de entrada/salida.",
+                    "Cuando ha sido terminado y ya no necesita la CPU.",
+                    "Cuando se lleva a la memoria virtual por falta de RAM."
+                ],
+                correct: 1
+            },
+            {
+                id: "b2_5",
+                type: "single",
+                text: "¿Qué función cumple un semáforo en la programación concurrente?",
+                options: [
+                    "Arbitrar los accesos a un recurso compartido y evitar el acceso simultáneo de varios procesos",
+                    "Permitir que todos los procesos accedan a un recurso compartido al mismo tiempo",
+                    "Bloquear permanentemente los procesos hasta que se libere el recurso",
+                    "Acelerar el proceso de ejecución de los hilos en un programa"
+                ],
+                correct: 0
+            },
+            {
+                id: "b2_6",
+                type: "single",
+                text: "Sobre programación paralela y distribuida, marca las incorrectas:",
+                options: [
+                    "Las unidades de cómputo del sistema colaboran en la solución de un problema resolviendo la parte que le ha sido asignada.",
+                    "Buscan mejorar las prestaciones del sistema aprovechando la ejecución simultánea de tareas.",
+                    "Los sistemas se presentan como una unidad, transparente.",
+                    "La programación distribuida permite la comunicación mediante memoria compartida."
+                ],
+                correct: 3 
+            },
+            {
+                id: "b2_7",
+                type: "multiple",
+                text: "Marca cuáles de los siguientes forman parte de la plataforma Java (Seleccione una o más):",
+                options: [
+                    "La máquina virtual java (JVM).",
+                    "El lenguaje Java.",
+                    "La de programación de interfaz de aplicaciones (API) Java.",
+                    "El entorno integrado de desarrollo (IDE)."
+                ],
+                correct: [0, 2]
+            },
+            {
+                id: "b2_8",
+                type: "single",
+                text: "¿Qué desventaja se asocia comúnmente con el uso de monitores?",
+                options: [
+                    "Son más difíciles de implementar que los semáforos",
+                    "No permiten la exclusión mutua en el acceso a recursos",
+                    "Dificultan la modularidad del código",
+                    "Interacción de múltiples condiciones de sincronización que pueden complicar el código"
+                ],
+                correct: 3
+            },
+            {
+                id: "b2_9",
+                type: "single",
+                text: "La especificación de una instrucción de lectura o escritura en fichero, indica que es bloqueante... no necesitamos definir regiones críticas. ¿Verdadero o falso?",
+                options: ["Verdadero", "Falso"],
+                correct: 1
+            },
+            {
+                id: "b2_10",
+                type: "select",
+                text: "¿Qué hace el comando `pstree` en GNU/Linux?",
+                options: [
+                    "Cambia la prioridad de un proceso.",
+                    "Lista los procesos con detalles sobre el uso de memoria.",
+                    "Termina todos los procesos en ejecución.",
+                    "Muestra un listado de procesos en forma de árbol, indicando qué procesos han creado otros."
+                ],
+                correct: 3
+            },
+
+            // --- Bloque 3: Sockets, TCP/UDP y Protocolos ---
+            {
+                id: "b3_1",
+                type: "single",
+                text: "¿Qué función utiliza el cliente para conectarse a un socket servidor TCP?",
+                options: [
+                    "Socket.",
+                    "Acept.",
+                    "ExportSocket.",
+                    "ServerSocket."
+                ],
+                correct: 0
+            },
+            {
+                id: "b3_2",
+                type: "multiple",
+                text: "En un emisor UDP se utiliza la función (Seleccione una o más):",
+                options: [
+                    "DatagramPacket.",
+                    "Socket.",
+                    "DatagramSocket.",
+                    "DataInputStream."
+                ],
+                correct: [0, 2]
+            },
+            {
+                id: "b3_3",
+                type: "single",
+                text: "¿Qué servidor permite asociar un nombre de equipo a su dirección IP?",
+                options: [
+                    "Samba.",
+                    "DNS.",
+                    "FTP.",
+                    "HTTP."
+                ],
+                correct: 1
+            },
+            {
+                id: "b3_4",
+                type: "single",
+                text: "Indica si la siguiente afirmación es correcta. En los sockets UDP se envía siempre la información en modo byte.",
+                options: [
+                    "No.",
+                    "Sí."
+                ],
+                correct: 1
+            },
+            {
+                id: "b3_5",
+                type: "single",
+                text: "A la hora de crear un socket, ¿es necesario capturar las excepciones con try?",
+                options: [
+                    "Sí.",
+                    "No."
+                ],
+                correct: 0
+            },
+            {
+                id: "b3_6",
+                type: "single",
+                text: "A la hora de crear un stream, ¿es necesario capturar las excepciones con try?",
+                options: [
+                    "Sí.",
+                    "No."
+                ],
+                correct: 0
+            },
+            {
+                id: "b3_7",
+                type: "single",
+                text: "¿Qué protocolo utilizarías para una aplicación que realiza videoconferencia?",
+                options: [
+                    "UDP.",
+                    "TCP."
+                ],
+                correct: 0
+            },
+            {
+                id: "b3_8",
+                type: "single",
+                text: "Indica en la variable que se puede utilizar la función writeUTF() perteneciente a los streams de datos.",
+                options: [
+                    "DataInputStream flujo.",
+                    "DataOutpuStream flujo."
+                ],
+                correct: 1
+            },
+            {
+                id: "b3_9",
+                type: "single",
+                text: "¿Qué protocolo utilizarías para una aplicación que envía un fichero de texto?",
+                options: [
+                    "TCP.",
+                    "UDP."
+                ],
+                correct: 0
+            },
+            {
+                id: "b3_10",
+                type: "single",
+                text: "Indica el protocolo que permite la corrección de errores.",
+                options: [
+                    "UDP.",
+                    "TCP."
+                ],
+                correct: 1
+            },
+
+            // --- Bloque 4: Protocolos y Capas de Aplicación ---
+            {
+                id: "b4_1",
+                type: "single",
+                text: "Indica qué protocolo no pertenece a la capa de aplicación.",
+                options: [
+                    "HTTP.",
+                    "FTP.",
+                    "SSH.",
+                    "ARP."
+                ],
+                correct: 3 // ARP pertenece a la capa de red/enlace
+            },
+            {
+                id: "b4_2",
+                type: "multiple",
+                text: "En un receptor UDP se utiliza la función (Seleccione una o más):",
+                options: [
+                    "Socket.",
+                    "DataInputStream.",
+                    "DatagramSocket.",
+                    "DatagramPacket."
+                ],
+                correct: [2, 3] // DatagramSocket y DatagramPacket
+            },
+            {
+                id: "b4_3",
+                type: "single",
+                text: "Indica en la variable que se puede utilizar la función readUTF() perteneciente a los streams de datos.",
+                options: [
+                    "DataInputStream flujo.",
+                    "DataOutpuStream flujo."
+                ],
+                correct: 0
+            },
+            {
+                id: "b4_4",
+                type: "single",
+                text: "¿Qué función permite al servidor esperar una petición de cliente TCP?",
+                options: [
+                    "ExportSocket.",
+                    "Acept.",
+                    "Socket.",
+                    "ServerSocket."
+                ],
+                correct: 1 // Acept (Accept)
+            },
+            {
+                id: "b4_5",
+                type: "multiple",
+                text: "Cuando te conectas a un socket TCP, ¿qué información necesitas? (Seleccione una o más):",
+                options: [
+                    "Puerto destino.",
+                    "Puerto secundario por donde se enviarán los datos.",
+                    "Información a transmitir.",
+                    "Dirección IP del servidor."
+                ],
+                correct: [0, 3] // Puerto destino e IP servidor
+            },
+            {
+                id: "b4_6",
+                type: "single",
+                text: "Indica si la siguiente afirmación es correcta. En los sockets TCP se envía siempre la información en modo byte.",
+                options: [
+                    "No.",
+                    "Sí."
+                ],
+                correct: 1
+            },
+            {
+                id: "b4_7",
+                type: "single",
+                text: "Indica el paso que no realiza un emisor UDP.",
+                options: [
+                    "Publicar el puerto.",
+                    "Envío y recepción de datos.",
+                    "Cerrar socket."
+                ],
+                correct: 0 // Publicar puerto (bind) es más típico del receptor o servidor
+            },
+            {
+                id: "b4_8",
+                type: "single",
+                text: "Indica la capa que no pertenece al modelo TCP/IP.",
+                options: [
+                    "Capa de red.",
+                    "Capa de presentación.",
+                    "Capa host-red.",
+                    "Capa de aplicación."
+                ],
+                correct: 1 // Capa de presentación es del modelo OSI, no TCP/IP
+            },
+            {
+                id: "b4_9",
+                type: "single",
+                text: "Indica la afirmación incorrecta sobre los streams (flujos).",
+                options: [
+                    "Existen flujos de salida.",
+                    "Existen flujos de entrada.",
+                    "Existen flujos que permiten la entrada y salida.",
+                    "Los flujos se pueden realizar sobre ficheros."
+                ],
+                correct: 2 // Los streams en Java suelen ser unidireccionales (Input o Output), no ambos a la vez (salvo RandomAccessFile, pero no es un stream típico)
+            },
+            {
+                id: "b4_10",
+                type: "single",
+                text: "¿Qué función se utiliza para que el servidor publique el socket TCP?",
+                options: [
+                    "Socket.",
+                    "ServerSocket.",
+                    "ExportSocket.",
+                    "Acept."
+                ],
+                correct: 1
+            },
+
+            // --- Bloque 5: Capas, Puertos y Direccionamiento ---
+            {
+                id: "b5_1",
+                type: "single",
+                text: "Indica la capa se encarga de realizar el direccionamiento físico.",
+                options: [
+                    "Capa de red.",
+                    "Capa de aplicación.",
+                    "Capa host-red.",
+                    "Capa de transporte."
+                ],
+                correct: 2 // Capa host-red
+            },
+            {
+                id: "b5_2",
+                type: "single",
+                text: "Indica la librería que permite trabajar con sockets en java.",
+                options: [
+                    "import java.net.*;",
+                    "import java.sockets.*;",
+                    "import net.*;",
+                    "import java.networking.* ;"
+                ],
+                correct: 0
+            },
+            {
+                id: "b5_3",
+                type: "single",
+                text: "Indica la capa que se encarga de realizar el direccionamiento de puertos.",
+                options: [
+                    "Capa de red.",
+                    "Capa de aplicación.",
+                    "Capa de transporte.",
+                    "Capa host-red."
+                ],
+                correct: 2 // Capa de transporte
+            },
+            {
+                id: "b5_4",
+                type: "single",
+                text: "Indica si es cierta la siguiente afirmación: Cuando se establece una comunicación TCP todas las comunicaciones van por el mismo puerto.",
+                options: [
+                    "Sí.",
+                    "No."
+                ],
+                correct: 1 // No, se usa un puerto efímero o diferente para la sesión
+            },
+            {
+                id: "b5_5",
+                type: "single",
+                text: "¿Qué rango de puertos se encuentra reservado y no podemos utilizar en nuestras aplicaciones?",
+                options: [
+                    "49152-65536.",
+                    "1024-49151.",
+                    "0-1023."
+                ],
+                correct: 2 // 0-1023
+            },
+            {
+                id: "b5_6",
+                type: "single",
+                text: "Indica la propiedad que no tiene el protocolo TCP.",
+                options: [
+                    "Comunicaciones multicast.",
+                    "Reensamblado de paquetes.",
+                    "Control de flujo.",
+                    "Corrección de errores."
+                ],
+                correct: 0 // TCP es unicast
+            },
+            {
+                id: "b5_7",
+                type: "multiple",
+                text: "¿Qué tipos de sockets existen? (Seleccione una o más):",
+                options: [
+                    "TCP.",
+                    "ICMP.",
+                    "ARP.",
+                    "UDP."
+                ],
+                correct: [0, 3] // TCP y UDP
+            },
+            {
+                id: "b5_8",
+                type: "single",
+                text: "¿Es posible crear nuestra aplicación para que trabaje en el puerto 65000?",
+                options: [
+                    "Sí.",
+                    "No."
+                ],
+                correct: 1 // Según tu clave: "No"
+            },
+            {
+                id: "b5_9",
+                type: "single",
+                text: "Indica la capa se encarga de realizar el direccionamiento lógico (IP).",
+                options: [
+                    "Capa de aplicación.",
+                    "Capa de transporte.",
+                    "Capa host-red.",
+                    "Capa de red."
+                ],
+                correct: 3 // Capa de red
+            },
+            {
+                id: "b5_10",
+                type: "single",
+                text: "Indica la información que no se envía en un paquete o datagrama UDP.",
+                options: [
+                    "Mensaje y longitud del mensaje.",
+                    "Puerto destino.",
+                    "Puerto origen.",
+                    "Dirección destino."
+                ],
+                correct: 2 // Puerto origen es opcional
+            },
+
+            // --- Bloque 6: Paralelismo y Sistemas Distribuidos ---
+            {
+                id: "b6_1",
+                type: "single",
+                text: "¿Qué proporciona una máquina paralela virtual?",
+                options: [
+                    "Aumenta la complejidad de la programación paralela.",
+                    "Permite ver el conjunto de nodos disponibles como una máquina virtual paralela.",
+                    "Facilita la implementación de RPC.",
+                    "Simplifica la comunicación de objetos distribuidos."
+                ],
+                correct: 1
+            },
+            {
+                id: "b6_2",
+                type: "single",
+                text: "¿Cuál de los siguientes, no es una razón por la que utilizamos concurrencia en la ejecución de tareas?",
+                options: [
+                    "Optimizar la utilización de los recursos.",
+                    "Mejorar la disponibilidad.",
+                    "Incrementar la complejidad del desarrollo de aplicaciones.",
+                    "Proporcionar interactividad a los usuarios."
+                ],
+                correct: 2
+            },
+            {
+                id: "b6_3",
+                type: "multiple",
+                text: "Cuales de los siguientes son arquitecturas de diseño (Seleccione una o más):",
+                options: [
+                    "Tres niveles.",
+                    "Orientada a servicios.",
+                    "Cliente-Servidor.",
+                    "Pizarra."
+                ],
+                correct: [0, 1, 2, 3] // Todas correctas
+            },
+            {
+                id: "b6_4",
+                type: "single",
+                text: "¿Cuál es la solución de Java para la comunicación de objetos Java distribuidos?",
+                options: [
+                    "MPI (Message Passing Interface).",
+                    "Sockets.",
+                    "RMI (Remote Method Invocation).",
+                    "CORBA."
+                ],
+                correct: 2
+            },
+            {
+                id: "b6_5",
+                type: "single",
+                text: "¿Cuál es la principal diferencia entre la programación paralela y la programación distribuida?",
+                options: [
+                    "La programación distribuida siempre se ejecuta en el mismo ordenador, mientras que la programación paralela puede ejecutarse en varios.",
+                    "La programación paralela utiliza protocolos estándar, mientras que la programación distribuida no los utiliza.",
+                    "No hay diferencia, ambas se refieren a lo mismo.",
+                    "La programación paralela se centra en microprocesadores multinúcleo, mientras que la programación distribuida trabaja con un conjunto de ordenadores heterogéneos interconectados por redes."
+                ],
+                correct: 3
+            },
+            {
+                id: "b6_6",
+                type: "single",
+                text: "¿Cuál de las siguientes afirmaciones describe correctamente un proceso por lotes?",
+                options: [
+                    "Es un proceso en el que el tiempo de respuesta del sistema es crítico y debe reaccionar a eventos en un tiempo mínimo.",
+                    "Es un proceso en el que el usuario introduce las tareas y datos iniciales, y luego espera el resultado final sin interactuar durante la ejecución.",
+                    "Es un proceso en el que el usuario interactúa continuamente con el sistema para suministrar datos y recibir respuestas inmediatas.",
+                    "Es un proceso que solo se utiliza en sistemas de tiempo real, como los que controlan procesos industriales."
+                ],
+                correct: 1
+            },
+            {
+                id: "b6_7",
+                type: "single",
+                text: "¿Cuál es la característica que debe tener un componente en un sistema distribuido?",
+                options: [
+                    "Falta de independencia respecto a otros componentes.",
+                    "Bajo rendimiento y alta dependencia.",
+                    "Alta complejidad y baja reutilización.",
+                    "Alta cohesión y bajo acoplamiento."
+                ],
+                correct: 3
+            },
+            {
+                id: "b6_8",
+                type: "single",
+                text: "¿Qué se entiende por 'aplazamiento indefinido' en el contexto de las propiedades de vivacidad?",
+                options: [
+                    "La situación en la que un proceso puede acceder a los recursos necesarios",
+                    "Un proceso que no se le asigna tiempo de procesador y no puede avanzar",
+                    "La condición en la que dos procesos están en un bucle infinito",
+                    "Un bloqueo que ocurre debido a un acceso simultáneo a un recurso"
+                ],
+                correct: 1
+            },
+            {
+                id: "b6_9",
+                type: "single",
+                text: "¿Cuál es una ventaja de utilizar memoria compartida para la comunicación entre procesos?",
+                options: [
+                    "Aumenta la complejidad en la implementación de procesos",
+                    "Limita la capacidad de los procesos para acceder a sus propios datos",
+                    "Permite una comunicación más rápida al evitar la sobrecarga de enviar mensajes entre procesos",
+                    "No requiere mecanismos de sincronización"
+                ],
+                correct: 2
+            },
+            {
+                id: "b6_10",
+                type: "single",
+                text: "Un proceso se encuentra en estado suspendido cuando:",
+                options: [
+                    "Está esperando que finalice una operación de E/S.",
+                    "Está esperando a volver a ser asignado a la CPU.",
+                    "Ha sido llevado al área de intercambio para liberar un poco la memoria principal del sistema.",
+                    "Se encuentra en su turno de ejecución."
+                ],
+                correct: 2
+            },
+
+            // --- Bloque 7: Hilos en Java y Concurrencia Avanzada ---
+            {
+                id: "b7_1",
+                type: "single",
+                text: "¿Cuál es la principal ventaja de utilizar un pool de hilos en aplicaciones tipo servidor?",
+                options: [
+                    "Evita que el sistema ejecute más de una tarea a la vez.",
+                    "Permite que cada tarea tenga su propio hilo de forma exclusiva.",
+                    "Permite manejar muchas tareas concurrentes sin crear un hilo para cada tarea, optimizando el uso de recursos del sistema.",
+                    "Asegura que cada tarea termine antes de iniciar otra."
+                ],
+                correct: 2
+            },
+            {
+                id: "b7_2",
+                type: "single",
+                text: "¿Cuál es la función principal de la clase CountDownLatch en Java?",
+                options: [
+                    "Permitir que varios hilos se reinicien después de completar su trabajo.",
+                    "Controlar el acceso concurrente a un recurso compartido entre varios hilos.",
+                    "Permitir que uno o más hilos esperen hasta que otros hilos completen su trabajo.",
+                    "Sincronizar el intercambio de objetos entre dos hilos específicos."
+                ],
+                correct: 2
+            },
+            {
+                id: "b7_3",
+                type: "single",
+                text: "¿Cómo se especifica el tiempo de sueño en el método sleep() de la clase Thread?",
+                options: [
+                    "Solo pasando un valor en microsegundos.",
+                    "Pasando el tiempo en segundos y minutos.",
+                    "Pasando el tiempo en milisegundos y opcionalmente en nanosegundos.",
+                    "Especificando solo el tiempo en nanosegundos."
+                ],
+                correct: 2
+            },
+            {
+                id: "b7_4",
+                type: "single",
+                text: "¿Qué excepción debe manejarse al usar el método sleep()?",
+                options: [
+                    "NullPointerException",
+                    "IOException",
+                    "InterruptedException",
+                    "TimeoutException"
+                ],
+                correct: 2
+            },
+            {
+                id: "b7_5",
+                type: "single",
+                text: "¿Cuál es la forma natural de que un hilo finalice en Java?",
+                options: [
+                    "Llamando al método join() de la clase Thread.",
+                    "Cuando termina de ejecutarse el método run() y el hilo pasa al estado 'Muerto'.",
+                    "Llamando directamente al método run() de nuevo.",
+                    "Llamando al método stop() de la clase Thread."
+                ],
+                correct: 1
+            },
+            {
+                id: "b7_6",
+                type: "single",
+                text: "¿Qué hace el método shutdown() en un objeto ExecutorService?",
+                options: [
+                    "Termina inmediatamente todas las tareas en ejecución.",
+                    "Detiene la aceptación de nuevas tareas y permite que los hilos terminen sus tareas actuales antes de cerrarse.",
+                    "Elimina las tareas pendientes y detiene el pool de hilos.",
+                    "Reinicia el pool de hilos y acepta nuevas tareas."
+                ],
+                correct: 1
+            },
+            {
+                id: "b7_7",
+                type: "single",
+                text: "¿Qué define a una sección crítica en programación multihilo?",
+                options: [
+                    "Es una sección que no accede a recursos compartidos",
+                    "Es una sección de código donde se accede a recursos compartidos que no pueden ser manipulados simultáneamente sin riesgo de inconsistencias.",
+                    "Es una sección de código que siempre puede ejecutarse en paralelo"
+                ],
+                correct: 1
+            },
+            {
+                id: "b7_8",
+                type: "single",
+                text: "¿Cuál es la principal diferencia entre un programa de flujo único y uno de flujo múltiple?",
+                options: [
+                    "Un programa de flujo único realiza tareas secuencialmente, mientras que uno de flujo múltiple puede ejecutarlas de manera concurrente.",
+                    "Un programa de flujo múltiple solo tiene un hilo principal.",
+                    "Ambos programas utilizan la programación multihilo.",
+                    "Un programa de flujo único se ejecuta más rápido."
+                ],
+                correct: 0
+            },
+            {
+                id: "b7_9",
+                type: "single",
+                text: "¿Por qué el método stop() no se recomienda para finalizar hilos en Java?",
+                options: [
+                    "Porque no se asegura de que el hilo termine su ejecución.",
+                    "Porque es inseguro y está en desuso debido a posibles problemas de estabilidad.",
+                    "Porque finaliza el hilo de inmediato sin completar el método run().",
+                    "Porque necesita ser llamado varias veces para que funcione."
+                ],
+                correct: 1
+            },
+            {
+                id: "b7_10",
+                type: "single",
+                text: "¿Qué facilita el paquete java.util.concurrent?",
+                options: [
+                    "La manipulación básica de hilos en Java.",
+                    "El desarrollo de aplicaciones multihilo y la gestión de concurrencia.",
+                    "La creación de interfaces gráficas concurrentes.",
+                    "El manejo de archivos en Java."
+                ],
+                correct: 1
+            },
+
+            // --- Bloque 8: Métodos run(), Runnable, Sincronización y Estados de Hilos ---
+            {
+                id: "b8_1",
+                type: "single",
+                text: "¿Qué hace el método run() en una clase que implementa Runnable?",
+                options: [
+                    "Detiene la ejecución del hilo.",
+                    "Inicia el hilo cuando se llama directamente.",
+                    "Contiene el código que se ejecutará en el hilo.",
+                    "Crea un nuevo objeto Thread."
+                ],
+                correct: 2
+            },
+            {
+                id: "b8_2",
+                type: "single",
+                text: "¿Qué ocurre cuando se ejecuta un programa en términos de procesos e hilos?",
+                options: [
+                    "Solo se crean hilos adicionales, sin un proceso.",
+                    "Se crea únicamente un espacio de direcciones sin ningún hilo.",
+                    "El Sistema Operativo crea un proceso y un hilo primario.",
+                    "Se crean múltiples procesos para manejar diferentes hilos."
+                ],
+                correct: 2
+            },
+            {
+                id: "b8_3",
+                type: "single",
+                text: "¿Qué sucede cuando un hilo finaliza la ejecución de un método `synchronized`?",
+                options: [
+                    "El sistema desbloquea el método y el planificador selecciona otro hilo en espera para ejecutarlo.",
+                    "No sucede nada; el método sigue en uso indefinidamente.",
+                    "Se libera el objeto para que todos los hilos puedan ejecutarlo al mismo tiempo.",
+                    "El hilo sigue ejecutando el método hasta que termine."
+                ],
+                correct: 0
+            },
+            {
+                id: "b8_4",
+                type: "single",
+                text: "¿Qué ventaja ofrece la interfaz Runnable sobre la clase Thread?",
+                options: [
+                    "Facilita la gestión de grupos de hilos en conjunto.",
+                    "Proporciona métodos para controlar la ejecución de hilos.",
+                    "Permite gestionar errores en los hilos.",
+                    "Permite añadir la funcionalidad de hilos sin necesidad de heredar de la clase Thread."
+                ],
+                correct: 3
+            },
+            {
+                id: "b8_5",
+                type: "single",
+                text: "¿Por qué es ventajoso utilizar librerías estándar en el desarrollo de aplicaciones multihilo?",
+                options: [
+                    "Porque aseguran la ejecución ordenada de todos los hilos en cada aplicación.",
+                    "Porque han sido optimizadas para evitar problemas comunes como deadlocks y condiciones de carrera.",
+                    "Porque garantizan un tiempo de ejecución determinado para cada hilo.",
+                    "Porque eliminan completamente la necesidad de depuración."
+                ],
+                correct: 1
+            },
+            {
+                id: "b8_6",
+                type: "single",
+                text: "¿Cuál de los siguientes métodos debe implementar una clase que gestiona excepciones en hilos mediante UncaughtExceptionHandler?",
+                options: [
+                    "handleException(Thread t, Throwable e)",
+                    "uncaughtException(Thread t, Throwable e)",
+                    "catchException(Thread t, Throwable e)",
+                    "exceptionCaught(Thread t, Throwable e)"
+                ],
+                correct: 1
+            },
+            {
+                id: "b8_7",
+                type: "single",
+                text: "¿Cuál es el propósito principal de la sincronización entre hilos en Java?",
+                options: [
+                    "Permitir que un hilo termine su ejecución antes que otro",
+                    "Establecer la secuencia correcta de ejecución entre hilos y evitar conflictos al compartir recursos.",
+                    "Incrementar la velocidad de ejecución de los hilos"
+                ],
+                correct: 1
+            },
+            {
+                id: "b8_8",
+                type: "single",
+                text: "¿Qué significa que un hilo está en el estado 'No Ejecutable' en Java?",
+                options: [
+                    "El hilo ha sido detenido temporalmente y no recibirá tiempo de procesamiento.",
+                    "El hilo está siendo ejecutado en el procesador.",
+                    "El hilo está en espera para iniciar su método start().",
+                    "El hilo ha terminado y no se ejecutará de nuevo."
+                ],
+                correct: 0
+            },
+            {
+                id: "b8_9",
+                type: "single",
+                text: "¿Cuál de los siguientes métodos de la clase Thread devuelve un mapa de las pilas de todos los hilos vivos?",
+                options: [
+                    "getAllThreads()",
+                    "getStackTrace()",
+                    "dumpStack()",
+                    "getAllStackTraces()"
+                ],
+                correct: 3
+            },
+            {
+                id: "b8_10",
+                type: "single",
+                text: "¿Cuál es el método utilizado para modificar la prioridad de un hilo en Java?",
+                options: [
+                    "getPriority()",
+                    "setPriority()",
+                    "changePriority()"
+                ],
+                correct: 1
+            },
+
+            // --- Bloque 9: Ciclo de vida, Sincronización y Ventajas de Hilos (NUEVO) ---
+            {
+                id: "b9_1",
+                type: "single",
+                text: "¿Cuál es la función del método sleep() en el ciclo de vida de un hilo?",
+                options: [
+                    "Inicia un hilo que está en el estado 'Nuevo'.",
+                    "Detiene el hilo permanentemente.",
+                    "Hace que el hilo duerma un tiempo específico, después del cual vuelve a estar 'Ejecutable'.",
+                    "Termina el hilo después de un tiempo específico."
+                ],
+                correct: 2
+            },
+            {
+                id: "b9_2",
+                type: "single",
+                text: "¿Qué condición caracteriza el estado 'No Ejecutable' o 'Detenido' de un hilo?",
+                options: [
+                    "El hilo ha terminado su método run() y ha finalizado.",
+                    "El hilo está recibiendo tiempo de procesamiento en el procesador.",
+                    "El hilo no puede ejecutarse porque una condición interna se lo impide, como una operación de E/S.",
+                    "El hilo se ha creado pero aún no está listo para ejecutarse."
+                ],
+                correct: 2
+            },
+            {
+                id: "b9_3",
+                type: "single",
+                text: "¿Qué ocurre cuando la cuenta de un CountDownLatch llega a cero?",
+                options: [
+                    "Los hilos en espera en el método await() son liberados y continúan su ejecución.",
+                    "Los hilos en espera se bloquean indefinidamente.",
+                    "Todos los hilos ejecutan el método countDown() al mismo tiempo.",
+                    "El CountDownLatch se reinicia automáticamente y se puede reutilizar."
+                ],
+                correct: 0
+            },
+            {
+                id: "b9_4",
+                type: "single",
+                text: "¿Por qué no es seguro usar los métodos suspend() y resume() en Java?",
+                options: [
+                    "Porque están en desuso (deprecated) y pueden causar problemas de seguridad.",
+                    "Porque no funcionan en la última versión de Java.",
+                    "Porque no permiten la sincronización entre hilos.",
+                    "Porque no permiten reanudar un hilo pausado."
+                ],
+                correct: 0
+            },
+            {
+                id: "b9_5",
+                type: "single",
+                text: "¿Qué sistema operativo sigue el modelo de time-slicing, permitiendo la ejecución de un hilo solo durante un intervalo de tiempo o quantum?",
+                options: [
+                    "Solaris",
+                    "Windows a partir de Windows 95 y NT",
+                    "MS-DOS"
+                ],
+                correct: 1
+            },
+            {
+                id: "b9_6",
+                type: "single",
+                text: "¿Cuál de las siguientes es una ventaja de usar hilos en lugar de procesos?",
+                options: [
+                    "Los hilos son más seguros que los procesos.",
+                    "Los hilos nunca necesitan sincronización.",
+                    "Los hilos se ejecutan de forma completamente independiente.",
+                    "Los hilos consumen menos recursos que los procesos."
+                ],
+                correct: 3
+            },
+            {
+                id: "b9_7",
+                type: "single",
+                text: "¿Qué sucede si un hilo llama a exchange(V x) antes que el otro hilo en un objeto Exchanger?",
+                options: [
+                    "El hilo se bloquea y espera a que el segundo hilo también llame a exchange().",
+                    "El hilo continúa su ejecución sin realizar ningún intercambio.",
+                    "El hilo recibe el mismo objeto que pasó al método exchange().",
+                    "El primer hilo obtiene automáticamente el objeto del segundo hilo sin esperar."
+                ],
+                correct: 0
+            },
+            {
+                id: "b9_8",
+                type: "single",
+                text: "¿Cuál es una posible desventaja de usar bloques synchronized?",
+                options: [
+                    "Puede ralentizar la ejecución del programa debido a la sobrecarga de adquisición y liberación de monitores.",
+                    "Permite que múltiples hilos accedan simultáneamente a secciones críticas.",
+                    "Reduce el riesgo de interbloqueo.",
+                    "Hace que el código sea más sencillo y fácil de seguir."
+                ],
+                correct: 0
+            },
+            {
+                id: "b9_9",
+                type: "single",
+                text: "¿Por qué puede ser útil dormir un hilo en una aplicación Java?",
+                options: [
+                    "Para dar tiempo a otros hilos, como el hilo de actualización de pantalla, para completar su tarea.",
+                    "Para reducir el tiempo total de ejecución de la aplicación.",
+                    "Para asegurar que el hilo principal siempre termine primero.",
+                    "Para evitar que el hilo alcance el estado 'Muerto'."
+                ],
+                correct: 0
+            },
+            {
+                id: "b9_10",
+                type: "single",
+                text: "¿En qué situación sería útil la clase Exchanger?",
+                options: [
+                    "Cuando un hilo productor genera datos y un hilo consumidor los procesa, permitiendo la producción y consumo concurrentes.",
+                    "Cuando se requiere un control estricto sobre el orden de ejecución de varios hilos.",
+                    "Cuando varios hilos necesitan sincronizarse sin intercambiar objetos.",
+                    "Cuando se necesitan múltiples hilos para intercambiar datos al mismo tiempo."
+                ],
+                correct: 0
+            }
+        ];
+
+        // --- ESTADO DE LA APLICACIÓN ---
+        const ITEMS_PER_PAGE = 10;
+        let currentPage = 0;
+        let userAnswers = {}; // Guarda { questionIndex: respuesta }
+                              // Respuesta single/select: int (índice)
+                              // Respuesta multiple: [int, int] (array índices)
+        let validatedQuestions = {}; 
+
+        // --- INICIALIZACIÓN ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initApp();
+        });
+
+        function initApp() {
+            document.getElementById('total-questions').textContent = questions.length;
+            renderPage();
+        }
+
+        // --- RENDERIZADO ---
+        function renderPage() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+
+            const start = currentPage * ITEMS_PER_PAGE;
+            const end = Math.min(start + ITEMS_PER_PAGE, questions.length);
+            const currentQuestions = questions.slice(start, end);
+
+            // Paginación UI
+            const totalPages = Math.ceil(questions.length / ITEMS_PER_PAGE);
+            document.getElementById('current-page-display').textContent = currentPage + 1;
+            document.getElementById('total-pages-display').textContent = totalPages || 1;
+            
+            // Barra de progreso
+            const progress = ((currentPage + 1) / totalPages) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+
+            // Botones
+            const btnPrev = document.getElementById('btn-prev');
+            const btnNext = document.getElementById('btn-next');
+            const btnFinish = document.getElementById('btn-finish');
+
+            btnPrev.disabled = currentPage === 0;
+            
+            if (currentPage === totalPages - 1 || questions.length === 0) {
+                btnNext.classList.add('hidden');
+                btnFinish.classList.remove('hidden');
+            } else {
+                btnNext.classList.remove('hidden');
+                btnFinish.classList.add('hidden');
+                btnNext.disabled = false;
+            }
+
+            if (currentQuestions.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-10">No hay preguntas cargadas.</div>';
+                return;
+            }
+
+            // Generar Preguntas
+            currentQuestions.forEach((q, index) => {
+                const globalIndex = start + index;
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-md p-6 border-l-8 border-blue-600 hover:shadow-lg transition-shadow duration-300';
+                
+                // Título
+                const qHeader = document.createElement('div');
+                qHeader.className = 'mb-5';
+                let typeLabel = '';
+                if(q.type === 'multiple') typeLabel = '<span class="ml-2 text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded-full font-bold">Opción Múltiple</span>';
+                if(q.type === 'select') typeLabel = '<span class="ml-2 text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded-full font-bold">Seleccionar de Lista</span>';
+                
+                qHeader.innerHTML = `<h3 class="text-lg font-bold text-gray-800 leading-snug"><span class="text-blue-600 mr-2 text-xl">#${globalIndex + 1}</span> ${q.text} ${typeLabel}</h3>`;
+                card.appendChild(qHeader);
+
+                // Contenedor de Opciones
+                const optionsContainer = document.createElement('div');
+                optionsContainer.className = 'space-y-3';
+                const isValidated = validatedQuestions[globalIndex];
+
+                // --- Renderizado según tipo ---
+
+                if (q.type === 'select') {
+                    // --- SELECT / DROPDOWN ---
+                    const select = document.createElement('select');
+                    select.className = `w-full p-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition ${isValidated ? 'bg-gray-100' : ''}`;
+                    select.disabled = isValidated;
+                    
+                    const defaultOption = document.createElement('option');
+                    defaultOption.text = "Selecciona una respuesta...";
+                    defaultOption.value = "";
+                    defaultOption.selected = userAnswers[globalIndex] === undefined;
+                    defaultOption.disabled = true;
+                    select.appendChild(defaultOption);
+
+                    q.options.forEach((opt, optIndex) => {
+                        const option = document.createElement('option');
+                        option.value = optIndex;
+                        option.text = opt;
+                        if (userAnswers[globalIndex] === optIndex) option.selected = true;
+                        
+                        // Estilos visuales en select son limitados, la validación se muestra abajo en el feedback
+                        select.appendChild(option);
+                    });
+
+                    select.onchange = (e) => selectAnswer(globalIndex, parseInt(e.target.value), 'single');
+                    optionsContainer.appendChild(select);
+
+                } else if (q.type === 'multiple') {
+                    // --- MULTIPLE (CHECKBOX) ---
+                    const currentAnswers = userAnswers[globalIndex] || [];
+                    
+                    q.options.forEach((opt, optIndex) => {
+                        const optionId = `q${globalIndex}_opt${optIndex}`;
+                        const isChecked = currentAnswers.includes(optIndex);
+                        const isCorrect = q.correct.includes(optIndex);
+
+                        let extraClasses = '';
+                        if (isValidated) {
+                            if (isCorrect) extraClasses = 'correct-answer'; // Es correcta (verde)
+                            if (isChecked && !isCorrect) extraClasses = 'incorrect-answer'; // Marcada pero incorrecta (rojo)
+                            if (!isChecked && isCorrect) extraClasses = 'missing-answer'; // Era correcta pero no se marcó (borde verde)
+                        }
+
+                        const html = `
+                            <div class="relative group">
+                                <input type="checkbox" id="${optionId}" 
+                                    class="option-checkbox hidden" 
+                                    ${isChecked ? 'checked' : ''} 
+                                    ${isValidated ? 'disabled' : ''}
+                                    onchange="selectAnswer(${globalIndex}, ${optIndex}, 'multiple')">
+                                <label for="${optionId}" 
+                                    class="option-label flex items-center w-full p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors ${extraClasses}">
+                                    <div class="w-6 h-6 border-2 border-gray-300 rounded flex items-center justify-center mr-4 text-white transition-colors ${isChecked ? 'bg-blue-600 border-blue-600' : 'bg-white'}">
+                                        ${isChecked ? '<i class="fas fa-check text-xs"></i>' : ''}
+                                    </div>
+                                    <span class="text-gray-700 font-medium">${opt}</span>
+                                </label>
+                            </div>
+                        `;
+                        optionsContainer.innerHTML += html;
+                    });
+
+                } else {
+                    // --- SINGLE (RADIO) - DEFAULT ---
+                    q.options.forEach((opt, optIndex) => {
+                        const optionId = `q${globalIndex}_opt${optIndex}`;
+                        const isChecked = userAnswers[globalIndex] === optIndex;
+                        
+                        let extraClasses = '';
+                        if (isValidated) {
+                            if (optIndex === q.correct) extraClasses = 'correct-answer';
+                            else if (isChecked && optIndex !== q.correct) extraClasses = 'incorrect-answer';
+                        }
+
+                        const html = `
+                            <div class="relative group">
+                                <input type="radio" name="q_${globalIndex}" id="${optionId}" 
+                                    class="option-radio hidden" 
+                                    ${isChecked ? 'checked' : ''} 
+                                    ${isValidated ? 'disabled' : ''}
+                                    onchange="selectAnswer(${globalIndex}, ${optIndex}, 'single')">
+                                <label for="${optionId}" 
+                                    class="option-label flex items-center w-full p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors ${extraClasses}">
+                                    <div class="w-6 h-6 border-2 border-gray-300 rounded-full flex items-center justify-center mr-4 ${isChecked ? 'border-blue-600' : ''}">
+                                        ${isChecked ? '<div class="w-3 h-3 bg-blue-600 rounded-full"></div>' : ''}
+                                    </div>
+                                    <span class="text-gray-700 font-medium">${opt}</span>
+                                </label>
+                            </div>
+                        `;
+                        optionsContainer.innerHTML += html;
+                    });
+                }
+                
+                card.appendChild(optionsContainer);
+
+                // --- Área de Acción (Botón y Feedback) ---
+                const actionDiv = document.createElement('div');
+                actionDiv.className = 'mt-6 pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+
+                // Botón Validar
+                const validateBtn = document.createElement('button');
+                validateBtn.className = `px-5 py-2.5 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition shadow-sm hover:shadow focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isValidated ? 'opacity-50 cursor-not-allowed hidden' : ''}`;
+                validateBtn.innerHTML = 'Validar <i class="fas fa-check ml-1"></i>';
+                validateBtn.onclick = () => validateQuestion(globalIndex);
+                
+                // Feedback
+                const feedbackDiv = document.createElement('div');
+                feedbackDiv.id = `feedback-${globalIndex}`;
+                feedbackDiv.className = 'flex-grow w-full';
+                
+                if (isValidated) {
+                    let isCorrect = false;
+                    let correctText = "";
+
+                    if (q.type === 'multiple') {
+                        // Lógica validación multiple
+                        const userArr = (userAnswers[globalIndex] || []).sort().toString();
+                        const corrArr = q.correct.sort().toString();
+                        isCorrect = (userArr === corrArr);
+                        
+                        // Crear texto de respuestas correctas
+                        const correctLabels = q.correct.map(i => `<li>${q.options[i]}</li>`).join('');
+                        correctText = `<ul class="list-disc list-inside mt-1">${correctLabels}</ul>`;
+                    } else {
+                        // Lógica validación single/select
+                        isCorrect = (userAnswers[globalIndex] === q.correct);
+                        correctText = `<strong>${q.options[q.correct]}</strong>`;
+                    }
+
+                    if (isCorrect) {
+                        feedbackDiv.innerHTML = `<div class="feedback-msg text-green-800 font-medium bg-green-50 p-4 rounded-lg border border-green-200 shadow-sm flex items-start"><i class="fas fa-check-circle mt-1 mr-3 text-green-600 text-xl"></i><div>¡Correcto!</div></div>`;
+                    } else {
+                        feedbackDiv.innerHTML = `<div class="feedback-msg text-red-800 font-medium bg-red-50 p-4 rounded-lg border border-red-200 shadow-sm flex items-start"><i class="fas fa-times-circle mt-1 mr-3 text-red-600 text-xl"></i><div>Incorrecto. La respuesta correcta es: <br>${correctText}</div></div>`;
+                    }
+                }
+
+                actionDiv.appendChild(feedbackDiv);
+                actionDiv.appendChild(validateBtn);
+                card.appendChild(actionDiv);
+
+                container.appendChild(card);
+            });
+        }
+
+        // --- LÓGICA ---
+
+        function selectAnswer(qIndex, val, type) {
+            if (type === 'multiple') {
+                // Inicializar array si no existe
+                if (!userAnswers[qIndex]) userAnswers[qIndex] = [];
+                
+                const index = userAnswers[qIndex].indexOf(val);
+                if (index > -1) {
+                    userAnswers[qIndex].splice(index, 1); // Desmarcar
+                } else {
+                    userAnswers[qIndex].push(val); // Marcar
+                }
+            } else {
+                // Single o Select
+                userAnswers[qIndex] = val;
+            }
+            renderPage();
+        }
+
+        function validateQuestion(qIndex) {
+            const ans = userAnswers[qIndex];
+            const q = questions.find((_, i) => (currentPage * ITEMS_PER_PAGE + i) === qIndex || i === qIndex); // Fix finding Q logic if simple indexing fails, but globalIndex is unique
+            
+            // Validación de "No respondido"
+            if (ans === undefined || (Array.isArray(ans) && ans.length === 0) || ans === "") {
+                alert("Por favor selecciona una respuesta antes de validar.");
+                return;
+            }
+
+            validatedQuestions[qIndex] = true;
+            renderPage();
+        }
+
+        function changePage(delta) {
+            currentPage += delta;
+            renderPage();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function finishTest() {
+            let correctCount = 0;
+            let total = questions.length;
+            
+            questions.forEach((q, index) => {
+                const userAns = userAnswers[index];
+                
+                if (q.type === 'multiple') {
+                    // Comparar arrays
+                    const u = (userAns || []).sort().toString();
+                    const c = (q.correct || []).sort().toString();
+                    if (u === c) correctCount++;
+                } else {
+                    // Comparar valores simples
+                    if (userAns === q.correct) correctCount++;
+                }
+            });
+
+            const score = Math.round((correctCount / total) * 100);
+            const passed = score >= 60;
+
+            // UI Resultados
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const message = document.getElementById('result-message');
+            
+            document.getElementById('score-correct').textContent = correctCount;
+            document.getElementById('score-incorrect').textContent = total - correctCount;
+            document.getElementById('score-percent').textContent = score + '%';
+
+            if (passed) {
+                icon.innerHTML = '<i class="fas fa-trophy text-yellow-500 drop-shadow-md"></i>';
+                title.innerText = '¡Aprobado!';
+                title.className = 'text-3xl font-bold mb-2 text-green-600';
+                message.innerText = 'Excelente trabajo. Dominas los conceptos.';
+            } else {
+                icon.innerHTML = '<i class="fas fa-book-reader text-blue-400 drop-shadow-md"></i>';
+                title.innerText = 'Sigue Practicando';
+                title.className = 'text-3xl font-bold mb-2 text-gray-700';
+                message.innerText = 'Repasa las preguntas marcadas en rojo e inténtalo de nuevo.';
+            }
+
+            document.getElementById('results-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('results-modal').classList.add('hidden');
+        }
+
+        function resetTest() {
+            if(confirm("¿Reiniciar el test borrará todo tu progreso actual. ¿Continuar?")){
+                currentPage = 0;
+                userAnswers = {};
+                validatedQuestions = {};
+                closeModal();
+                renderPage();
+            }
+        }
+    </script>
+</body>
+</html>
